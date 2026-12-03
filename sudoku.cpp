@@ -1,0 +1,103 @@
+#include <array>
+#include <iostream>
+#include <vector>
+
+const int SIZE = 4;
+const int EMPTY = 0;
+
+using Board = std::array<std::array<int, SIZE>, SIZE>;
+
+bool isValidBoard(const Board& board) {
+    // Check values are 0 through 4.
+    for (int row = 0; row < SIZE; ++row) {
+        for (int col = 0; col < SIZE; ++col) {
+            if (board[row][col] < 0 || board[row][col] > SIZE) {
+                return false;
+            }
+        }
+    }
+
+    // Check rows and columns.
+    for (int i = 0; i < SIZE; ++i) {
+        bool rowSeen[SIZE + 1] = {};
+        bool colSeen[SIZE + 1] = {};
+
+        for (int j = 0; j < SIZE; ++j) {
+            int rowValue = board[i][j];
+            int colValue = board[j][i];
+
+            if (rowValue != EMPTY && rowSeen[rowValue]) return false;
+            if (colValue != EMPTY && colSeen[colValue]) return false;
+
+            if (rowValue != EMPTY) rowSeen[rowValue] = true;
+            if (colValue != EMPTY) colSeen[colValue] = true;
+        }
+    }
+
+    // Check each 2x2 box.
+    for (int boxRow = 0; boxRow < SIZE; boxRow += 2) {
+        for (int boxCol = 0; boxCol < SIZE; boxCol += 2) {
+            bool seen[SIZE + 1] = {};
+
+            for (int row = boxRow; row < boxRow + 2; ++row) {
+                for (int col = boxCol; col < boxCol + 2; ++col) {
+                    int value = board[row][col];
+                    if (value != EMPTY && seen[value]) return false;
+                    if (value != EMPTY) seen[value] = true;
+                }
+            }
+        }
+    }
+
+    return true;
+}
+
+void solve(Board& board, std::vector<Board>& solutions) {
+    for (int row = 0; row < SIZE; ++row) {
+        for (int col = 0; col < SIZE; ++col) {
+            if (board[row][col] == EMPTY) {
+                for (int value = 1; value <= SIZE; ++value) {
+                    board[row][col] = value;
+
+                    if (isValidBoard(board)) {
+                        solve(board, solutions);
+                    }
+
+                    board[row][col] = EMPTY;
+                }
+                return;
+            }
+        }
+    }
+
+    solutions.push_back(board);
+}
+
+int main() {
+    Board puzzle = {{
+        {{1, 2, 0, 0}},
+        {{3, 4, 1, 2}},
+        {{2, 1, 4, 3}},
+        {{4, 3, 2, 1}}
+    }};
+
+    std::vector<Board> solutions;
+
+    if (isValidBoard(puzzle)) {
+        solve(puzzle, solutions);
+    }
+
+    std::cout << "Valid starting puzzle: "
+              << (isValidBoard(puzzle) ? "yes" : "no") << "\n";
+    std::cout << "Number of solutions: " << solutions.size() << "\n";
+
+    for (const Board& solution : solutions) {
+        for (const auto& row : solution) {
+            for (int value : row) {
+                std::cout << value << " ";
+            }
+            std::cout << "\n";
+        }
+    }
+    return 0;
+}
