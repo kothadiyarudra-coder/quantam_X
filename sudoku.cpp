@@ -52,6 +52,32 @@ bool isValidBoard(const Board& board) {
     return true;
 }
 
+bool isMarkedCandidate(const Board& puzzle, unsigned int state) {
+    Board candidate = puzzle;
+
+    // Two bits per blank: encoded 0..3 means Sudoku value 1..4.
+    int firstValue = static_cast<int>(state & 0x3U) + 1;
+    int secondValue = static_cast<int>((state >> 2) & 0x3U) + 1;
+
+    candidate[0][2] = firstValue;
+    candidate[0][3] = secondValue;
+
+    if (!isValidBoard(candidate)) {
+        return false;
+    }
+
+    // A marked candidate must fill every cell.
+    for (const auto& row : candidate) {
+        for (int value : row) {
+            if (value == EMPTY) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
 void solve(Board& board, std::vector<Board>& solutions) {
     for (int row = 0; row < SIZE; ++row) {
         for (int col = 0; col < SIZE; ++col) {
@@ -99,5 +125,17 @@ int main() {
             std::cout << "\n";
         }
     }
+    std::cout << "Valid candidate states:\n";
+
+for (unsigned int state = 0; state < 16; ++state) {
+    if (isMarkedCandidate(puzzle, state)) {
+        int firstValue = static_cast<int>(state & 0x3U) + 1;
+        int secondValue = static_cast<int>((state >> 2) & 0x3U) + 1;
+
+        std::cout << "state " << state
+                  << " -> blanks are "
+                  << firstValue << ", " << secondValue << "\n";
+    }
+}
     return 0;
 }
