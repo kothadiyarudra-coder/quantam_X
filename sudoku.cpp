@@ -1,6 +1,8 @@
 #include <array>
 #include <iostream>
 #include <vector>
+#include <cmath>
+#include <complex>
 
 const int SIZE = 4;
 const int EMPTY = 0;
@@ -78,6 +80,80 @@ bool isMarkedCandidate(const Board& puzzle, unsigned int state) {
     return true;
 }
 
+using Complex = std::complex<double>;
+using State = std::array<Complex, 16>;
+
+int countMarkedStates(const Board& puzzle) {
+    int count = 0;
+
+    for (unsigned int state = 0; state < 16; ++state) {
+        if (isMarkedCandidate(puzzle, state)) {
+            ++count;
+        }
+    }
+
+    return count;
+}
+
+void applyOracle(State& amplitudes, const Board& puzzle) {
+    for (unsigned int state = 0; state < 16; ++state) {
+        if (isMarkedCandidate(puzzle, state)) {
+            amplitudes[state] = -amplitudes[state];
+        }
+    }
+}
+
+void applyDiffuser(State& amplitudes) {
+    Complex mean = Complex(0.0, 0.0);
+
+    for (const Complex& amplitude : amplitudes) {
+        mean += amplitude;
+    }
+
+    mean /= 16.0;
+
+    for (Complex& amplitude : amplitudes) {
+        amplitude = 2.0 * mean - amplitude;
+    }
+}
+
+void runGrover(const Board& puzzle) {
+    const int stateCount = 16;
+    const int markedCount = countMarkedStates(puzzle);
+
+    if (markedCount == 0) {
+        std::cout << "No valid Sudoku assignments found.\n";
+        return;
+    }
+
+    State amplitudes;
+    const double initialAmplitude = 1.0 / std::sqrt(stateCount);
+    amplitudes.fill(Complex(initialAmplitude, 0.0));
+
+    const double pi = std::acos(-1.0);
+    const int iterations = static_cast<int>(
+        std::floor((pi / 4.0) * std::sqrt(
+            static_cast<double>(stateCount) / markedCount
+        ))
+    );
+
+    for (int i = 0; i < iterations; ++i) {
+        applyOracle(amplitudes, puzzle);
+        applyDiffuser(amplitudes);
+    }
+
+    std::cout << "Grover iterations: " << iterations << "\n";
+
+    for (unsigned int state = 0; state < 16; ++state) {
+        const double probability = std::norm(amplitudes[state]);
+
+        if (probability > 0.0001) {
+            std::cout << "State " << state
+                      << ", probability " << probability << "\n";
+        }
+    }
+}
+
 void solve(Board& board, std::vector<Board>& solutions) {
     for (int row = 0; row < SIZE; ++row) {
         for (int col = 0; col < SIZE; ++col) {
@@ -137,5 +213,6 @@ for (unsigned int state = 0; state < 16; ++state) {
                   << firstValue << ", " << secondValue << "\n";
     }
 }
+    runGrover(puzzle);
     return 0;
 }
