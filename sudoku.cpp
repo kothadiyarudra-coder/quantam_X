@@ -319,70 +319,76 @@ void printValidCandidateStates(const Board& puzzle) {
     }
 }
 
-int main()
-{
-    Board puzzle = {{{{1, 0, 0, 0}},
-                     {{3, 4, 1, 2}},
-                     {{2, 1, 4, 3}},
-                     {{4, 3, 2, 1}}}};
+bool readPuzzle(Board& puzzle) {
+    std::cout << "Enter the 4x4 puzzle row by row (use 0 for each blank).\n";
+    std::cout << "Enter four numbers per row, separated by spaces.\n";
 
+    for (int row = 0; row < SIZE; ++row) {
+        std::cout << "Row " << row + 1 << ": ";
+
+        for (int col = 0; col < SIZE; ++col) {
+            if (!(std::cin >> puzzle[row][col])) {
+                std::cout << "Input error: please enter integer values.\n";
+                return false;
+            }
+
+            if (puzzle[row][col] < 0 || puzzle[row][col] > SIZE) {
+                std::cout << "Input error: values must be 0, 1, 2, 3, or 4.\n";
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+void printBoard(const Board& board) {
+    for (const auto& row : board) {
+        for (int value : row) {
+            std::cout << value << " ";
+        }
+        std::cout << "\n";
+    }
+}
+
+int main() {
+    Board puzzle{};
+
+    if (!readPuzzle(puzzle)) {
+        return 1;
+    }
+
+    if (!isValidBoard(puzzle)) {
+        std::cout << "Invalid puzzle: the given clues conflict in a row, column, or 2x2 box.\n";
+        return 1;
+    }
+
+    const std::size_t blankCount = findBlankCells(puzzle).size();
     std::vector<Board> solutions;
+    solve(puzzle, solutions);
 
-    if (isValidBoard(puzzle))
-    {
-        solve(puzzle, solutions);
+    if (solutions.empty()) {
+        std::cout << "The clues are consistent, but this puzzle has no complete solution.\n";
+        return 0;
     }
 
-    std::cout << "Valid starting puzzle: "
-              << (isValidBoard(puzzle) ? "yes" : "no") << "\n";
+    std::cout << "Valid starting puzzle: yes\n";
     std::cout << "Number of solutions: " << solutions.size() << "\n";
+    std::cout << "One completed solution:\n";
+    printBoard(solutions.front());
 
-    for (const Board &solution : solutions)
-    {
-        for (const auto &row : solution)
-        {
-            for (int value : row)
-            {
-                std::cout << value << " ";
-            }
-            std::cout << "\n";
-        }
+    if (blankCount == 0) {
+        std::cout << "The puzzle is already complete; Grover search is not needed.\n";
+        return 0;
     }
+
+    if (blankCount > 8) {
+        std::cout << "This puzzle has " << blankCount
+                  << " blanks. The classical solver found a solution, but the Grover demo supports at most 8 blanks.\n";
+        return 0;
+    }
+
     printValidCandidateStates(puzzle);
-
     runGrover(puzzle);
-
-    std::cout << "case 2:"<< "\n";
-    Board secondPuzzle = {{
-    {{1, 2, 3, 4}},
-    {{3, 4, 1, 2}},
-    {{2, 1, 4, 3}},
-    {{0, 0, 2, 1}}
-}};
-    std::vector<Board> solutions2;
-
-    if (isValidBoard(secondPuzzle))
-    {
-        solve(secondPuzzle, solutions2);
-    }
-
-    std::cout << "Valid starting puzzle: "
-              << (isValidBoard(secondPuzzle) ? "yes" : "no") << "\n";
-    std::cout << "Number of solutions: " << solutions2.size() << "\n";
-
-    for (const Board &solution : solutions2)
-    {
-        for (const auto &row : solution)
-        {
-            for (int value : row)
-            {
-                std::cout << value << " ";
-            }
-            std::cout << "\n";
-        }
-    }
-    printValidCandidateStates(secondPuzzle);
-
-runGrover(secondPuzzle);
     return 0;
 }
