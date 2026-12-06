@@ -4,6 +4,7 @@
 #include <cmath>
 #include <complex>
 #include <random>
+#include <utility>
 
 const int SIZE = 4;
 const int EMPTY = 0;
@@ -71,29 +72,45 @@ bool isValidBoard(const Board &board)
     return true;
 }
 
-bool isMarkedCandidate(const Board &puzzle, unsigned int state)
-{
-    Board candidate = puzzle;
+std::vector<std::pair<int, int>> findBlankCells(const Board& puzzle) {
+    std::vector<std::pair<int, int>> blanks;
 
-    // Two bits per blank: encoded 0..3 means Sudoku value 1..4.
-    int firstValue = static_cast<int>(state & 0x3U) + 1;
-    int secondValue = static_cast<int>((state >> 2) & 0x3U) + 1;
+    for (int row = 0; row < SIZE; ++row) {
+        for (int col = 0; col < SIZE; ++col) {
+            if (puzzle[row][col] == EMPTY) {
+                blanks.push_back({row, col});
+            }
+        }
+    }
 
-    candidate[0][2] = firstValue;
-    candidate[0][3] = secondValue;
+    return blanks;
+}
 
-    if (!isValidBoard(candidate))
-    {
+bool isMarkedCandidate(const Board& puzzle, unsigned int state) {
+    const std::vector<std::pair<int, int>> blanks = findBlankCells(puzzle);
+
+    if (blanks.size() != 2) {
         return false;
     }
 
-    // A marked candidate must fill every cell.
-    for (const auto &row : candidate)
-    {
-        for (int value : row)
-        {
-            if (value == EMPTY)
-            {
+    Board candidate = puzzle;
+
+    for (int i = 0; i < 2; ++i) {
+        const int value =
+            static_cast<int>((state >> (2 * i)) & 0x3U) + 1;
+        const int row = blanks[i].first;
+        const int col = blanks[i].second;
+
+        candidate[row][col] = value;
+    }
+
+    if (!isValidBoard(candidate)) {
+        return false;
+    }
+
+    for (const auto& row : candidate) {
+        for (int value : row) {
+            if (value == EMPTY) {
                 return false;
             }
         }
@@ -318,5 +335,51 @@ int main()
     }
 
     runGrover(puzzle);
+
+    std::cout << "case 2:"<< "\n";
+    Board secondPuzzle = {{
+    {{1, 2, 3, 4}},
+    {{3, 4, 1, 2}},
+    {{2, 1, 4, 3}},
+    {{0, 0, 2, 1}}
+}};
+    std::vector<Board> solutions2;
+
+    if (isValidBoard(secondPuzzle))
+    {
+        solve(secondPuzzle, solutions2);
+    }
+
+    std::cout << "Valid starting puzzle: "
+              << (isValidBoard(secondPuzzle) ? "yes" : "no") << "\n";
+    std::cout << "Number of solutions: " << solutions2.size() << "\n";
+
+    for (const Board &solution : solutions2)
+    {
+        for (const auto &row : solution)
+        {
+            for (int value : row)
+            {
+                std::cout << value << " ";
+            }
+            std::cout << "\n";
+        }
+    }
+    std::cout << "Valid candidate states:\n";
+
+    for (unsigned int state = 0; state < 16; ++state)
+    {
+        if (isMarkedCandidate(secondPuzzle, state))
+        {
+            int firstValue = static_cast<int>(state & 0x3U) + 1;
+            int secondValue = static_cast<int>((state >> 2) & 0x3U) + 1;
+
+            std::cout << "state " << state
+                      << " -> blanks are "
+                      << firstValue << ", " << secondValue << "\n";
+        }
+    }
+
+runGrover(secondPuzzle);
     return 0;
 }
