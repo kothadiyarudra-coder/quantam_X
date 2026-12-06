@@ -5,6 +5,7 @@
 #include <complex>
 #include <random>
 #include <utility>
+#include<cstddef>
 
 const int SIZE = 4;
 const int EMPTY = 0;
@@ -89,13 +90,13 @@ std::vector<std::pair<int, int>> findBlankCells(const Board& puzzle) {
 bool isMarkedCandidate(const Board& puzzle, unsigned int state) {
     const std::vector<std::pair<int, int>> blanks = findBlankCells(puzzle);
 
-    if (blanks.size() != 2) {
+    if (blanks.empty() || blanks.size() > 8) {
         return false;
     }
 
     Board candidate = puzzle;
 
-    for (int i = 0; i < 2; ++i) {
+    for (std::size_t i = 0; i < blanks.size(); ++i) {
         const int value =
             static_cast<int>((state >> (2 * i)) & 0x3U) + 1;
         const int row = blanks[i].first;
@@ -120,16 +121,24 @@ bool isMarkedCandidate(const Board& puzzle, unsigned int state) {
 }
 
 using Complex = std::complex<double>;
-using State = std::array<Complex, 16>;
+using State = std::vector<Complex>;
 
-int countMarkedStates(const Board &puzzle)
-{
+std::size_t getStateCount(std::size_t blankCount) {
+    return std::size_t{1} << (2 * blankCount);
+}
+
+int countMarkedStates(const Board& puzzle) {
+    const std::size_t blankCount = findBlankCells(puzzle).size();
+
+    if (blankCount == 0 || blankCount > 8) {
+        return 0;
+    }
+
+    const std::size_t stateCount = getStateCount(blankCount);
     int count = 0;
 
-    for (unsigned int state = 0; state < 16; ++state)
-    {
-        if (isMarkedCandidate(puzzle, state))
-        {
+    for (std::size_t state = 0; state < stateCount; ++state) {
+        if (isMarkedCandidate(puzzle, static_cast<unsigned int>(state))) {
             ++count;
         }
     }
@@ -137,110 +146,91 @@ int countMarkedStates(const Board &puzzle)
     return count;
 }
 
-void applyOracle(State &amplitudes, const Board &puzzle)
-{
-    for (unsigned int state = 0; state < 16; ++state)
-    {
-        if (isMarkedCandidate(puzzle, state))
-        {
+void applyOracle(State& amplitudes, const Board& puzzle) {
+    for (std::size_t state = 0; state < amplitudes.size(); ++state) {
+        if (isMarkedCandidate(puzzle, static_cast<unsigned int>(state))) {
             amplitudes[state] = -amplitudes[state];
         }
     }
 }
 
-void applyDiffuser(State &amplitudes)
-{
-    Complex mean = Complex(0.0, 0.0);
+void applyDiffuser(State& amplitudes) {
+    Complex mean(0.0, 0.0);
 
-    for (const Complex &amplitude : amplitudes)
-    {
+    for (const Complex& amplitude : amplitudes) {
         mean += amplitude;
     }
 
-    mean /= 16.0;
+    mean /= static_cast<double>(amplitudes.size());
 
-    for (Complex &amplitude : amplitudes)
-    {
+    for (Complex& amplitude : amplitudes) {
         amplitude = 2.0 * mean - amplitude;
     }
 }
 
-void runGrover(const Board &puzzle)
-{
-    const int stateCount = 16;
+void runGrover(const Board& puzzle) {
+    const std::size_t blankCount = findBlankCells(puzzle).size();
+
+    if (blankCount == 0 || blankCount > 8) {
+        std::cout << "Grover demo supports 1 to 8 blanks.\n";
+        return;
+    }
+
+    const std::size_t stateCount = getStateCount(blankCount);
     const int markedCount = countMarkedStates(puzzle);
 
-    if (markedCount == 0)
-    {
+    if (markedCount == 0) {
         std::cout << "No valid Sudoku assignments found.\n";
         return;
     }
 
-    State amplitudes;
-    const double initialAmplitude = 1.0 / std::sqrt(stateCount);
-    amplitudes.fill(Complex(initialAmplitude, 0.0));
+    State amplitudes(stateCount, Complex(1.0 / std::sqrt(
+        static_cast<double>(stateCount)), 0.0));
 
     const double pi = std::acos(-1.0);
-    const int iterations = static_cast<int>(
-        std::floor((pi / 4.0) * std::sqrt(
-                                    static_cast<double>(stateCount) / markedCount)));
+    const int iterations = static_cast<int>(std::floor(
+        (pi / 4.0) * std::sqrt(
+            static_cast<double>(stateCount) / markedCount)));
 
-    for (int i = 0; i < iterations; ++i)
-    {
+    for (int i = 0; i < iterations; ++i) {
         applyOracle(amplitudes, puzzle);
         applyDiffuser(amplitudes);
     }
 
+    std::cout << "Search states: " << stateCount << "\n";
     std::cout << "Grover iterations: " << iterations << "\n";
 
-    for (int state = 0; state < stateCount; ++state)
-    {
-        const double probability = std::norm(amplitudes[state]);
-
-        if (probability > 0.0001)
-        {
-            std::cout << "State " << state
-                      << ", probability " << probability << "\n";
-        }
-    }
-
     const int shots = 1024;
-    std::array<double, 16> probabilities{};
-    std::array<int, 16> counts{};
+    std::vector<double> probabilities(stateCount);
+    std::vector<int> counts(stateCount, 0);
 
-    for (int state = 0; state < stateCount; ++state)
-    {
+    for (std::size_t state = 0; state < stateCount; ++state) {
         probabilities[state] = std::norm(amplitudes[state]);
     }
 
     std::mt19937 generator(42);
-    std::discrete_distribution<int> measurement(
+    std::discrete_distribution<std::size_t> measurement(
         probabilities.begin(), probabilities.end());
 
     int validShots = 0;
 
-    for (int shot = 0; shot < shots; ++shot)
-    {
-        const int result = measurement(generator);
+    for (int shot = 0; shot < shots; ++shot) {
+        const std::size_t result = measurement(generator);
         ++counts[result];
 
-        if (isMarkedCandidate(puzzle, result))
-        {
+        if (isMarkedCandidate(puzzle, static_cast<unsigned int>(result))) {
             ++validShots;
         }
     }
 
     std::cout << "Measurement results (" << shots << " shots):\n";
 
-    for (int state = 0; state < stateCount; ++state)
-    {
-        if (counts[state] > 0)
-        {
-            std::cout << "State " << state << ": "
-                      << counts[state] << " shots";
+    for (std::size_t state = 0; state < stateCount; ++state) {
+        if (counts[state] > 0) {
+            std::cout << "State " << state << ": " << counts[state]
+                      << " shots";
 
-            if (isMarkedCandidate(puzzle, state))
-            {
+            if (isMarkedCandidate(puzzle, static_cast<unsigned int>(state))) {
                 std::cout << " (valid Sudoku solution)";
             }
 
@@ -248,8 +238,8 @@ void runGrover(const Board &puzzle)
         }
     }
 
-    const double theta = std::asin(
-        std::sqrt(static_cast<double>(markedCount) / stateCount));
+    const double theta = std::asin(std::sqrt(
+        static_cast<double>(markedCount) / stateCount));
 
     const double theoreticalRate = std::pow(
         std::sin((2 * iterations + 1) * theta), 2);
@@ -290,9 +280,48 @@ void solve(Board &board, std::vector<Board> &solutions)
     solutions.push_back(board);
 }
 
+void printValidCandidateStates(const Board& puzzle) {
+    const auto blanks = findBlankCells(puzzle);
+
+    if (blanks.empty() || blanks.size() > 8) {
+        std::cout << "Candidate listing supports 1 to 8 blanks.\n";
+        return;
+    }
+
+    const std::size_t stateCount = getStateCount(blanks.size());
+    bool found = false;
+
+    std::cout << "Valid candidate states:\n";
+
+    for (std::size_t state = 0; state < stateCount; ++state) {
+        if (!isMarkedCandidate(puzzle, static_cast<unsigned int>(state))) {
+            continue;
+        }
+
+        found = true;
+        std::cout << "state " << state << " -> blanks are ";
+
+        for (std::size_t i = 0; i < blanks.size(); ++i) {
+            const int value =
+                static_cast<int>((state >> (2 * i)) & 0x3U) + 1;
+
+            std::cout << value;
+            if (i + 1 < blanks.size()) {
+                std::cout << ", ";
+            }
+        }
+
+        std::cout << "\n";
+    }
+
+    if (!found) {
+        std::cout << "No valid candidate states found.\n";
+    }
+}
+
 int main()
 {
-    Board puzzle = {{{{1, 2, 0, 0}},
+    Board puzzle = {{{{1, 0, 0, 0}},
                      {{3, 4, 1, 2}},
                      {{2, 1, 4, 3}},
                      {{4, 3, 2, 1}}}};
@@ -319,20 +348,7 @@ int main()
             std::cout << "\n";
         }
     }
-    std::cout << "Valid candidate states:\n";
-
-    for (unsigned int state = 0; state < 16; ++state)
-    {
-        if (isMarkedCandidate(puzzle, state))
-        {
-            int firstValue = static_cast<int>(state & 0x3U) + 1;
-            int secondValue = static_cast<int>((state >> 2) & 0x3U) + 1;
-
-            std::cout << "state " << state
-                      << " -> blanks are "
-                      << firstValue << ", " << secondValue << "\n";
-        }
-    }
+    printValidCandidateStates(puzzle);
 
     runGrover(puzzle);
 
@@ -365,20 +381,7 @@ int main()
             std::cout << "\n";
         }
     }
-    std::cout << "Valid candidate states:\n";
-
-    for (unsigned int state = 0; state < 16; ++state)
-    {
-        if (isMarkedCandidate(secondPuzzle, state))
-        {
-            int firstValue = static_cast<int>(state & 0x3U) + 1;
-            int secondValue = static_cast<int>((state >> 2) & 0x3U) + 1;
-
-            std::cout << "state " << state
-                      << " -> blanks are "
-                      << firstValue << ", " << secondValue << "\n";
-        }
-    }
+    printValidCandidateStates(secondPuzzle);
 
 runGrover(secondPuzzle);
     return 0;
