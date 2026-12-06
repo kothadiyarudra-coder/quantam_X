@@ -1,65 +1,70 @@
 # Quantum Sudoku Solver with Grover's Search
 
-An educational C++ project that combines a classical 4×4 Sudoku solver with a small state-vector simulation of Grover's search. It demonstrates how Sudoku constraints can be represented as a search oracle and how Grover iterations change the probability of measuring a valid assignment.
+An educational C++ project combining a classical 4×4 Sudoku solver with a small state-vector simulation of Grover's search. It demonstrates how Sudoku constraints can mark valid assignments and how Grover iterations change the probability of measuring one.
 
-## What it does
+## Features
 
-- Represents a 4×4 Sudoku board with 2×2 subgrids. Use `0` for an empty cell; clues must be in the range 1–4.
-- Checks that given clues do not conflict in a row, column, or 2×2 subgrid.
-- Uses classical backtracking to find and print Sudoku solutions.
-- Encodes each blank cell using two bits, giving four possible values (1–4) per blank.
-- Marks complete, valid Sudoku assignments with a phase oracle, then applies Grover's diffuser to a simulated state vector.
-- Samples 1,024 measurement outcomes and reports the observed and theoretical success rates.
-- Supports 1–8 blanks in the Grover simulation. The state space is `4^b`, where `b` is the number of blanks; eight blanks require 65,536 state amplitudes.
-
-The current program has two example puzzles hard-coded in `main()`. Edit those board initializers in `sudoku.cpp` to try other puzzles.
+- Accepts a 4×4 puzzle from the console; enter `0` for a blank cell.
+- Checks clue values and detects conflicts in rows, columns, and 2×2 boxes.
+- Uses classical backtracking to count solutions and print one completed board.
+- Encodes each blank with two bits, representing values 1–4, in row-major order.
+- Searches the candidate assignments with a simulated phase oracle and Grover diffuser.
+- Samples 1,024 outcomes and reports observed and theoretical success rates.
+- Supports 1–8 blanks in the Grover demonstration. The state space is `4^b`; eight blanks require 65,536 complex amplitudes. The classical solver can still handle puzzles with more blanks, but Grover simulation is skipped for them.
+- Reports invalid clues, puzzles with no solution, and already completed boards clearly.
 
 ## Requirements
 
-- Windows with MinGW g++ (or another compiler that supports C++11)
-- No external libraries are required
+- Windows with MinGW g++ or another C++11-compatible compiler
+- No external libraries
 
 ## Build and run on Windows PowerShell
 
-From the repository root (`C:\Users\kotha\pro_quantam`), compile the program:
+From the repository root (`C:\Users\kotha\pro_quantam`):
 
 ```powershell
 g++ -std=c++11 -O2 sudoku.cpp -o output\sudoku.exe
-```
-
-Then run it:
-
-```powershell
 .\output\sudoku.exe
 ```
 
-If you are already in the `output` folder, compile and run with:
+If you are already in the `output` folder:
 
 ```powershell
 g++ -std=c++11 -O2 ..\sudoku.cpp -o sudoku.exe
 .\sudoku.exe
 ```
 
-## Understanding the state encoding
+## Entering a puzzle
 
-Each blank receives two bits, interpreted as a value from 1 to 4. Blanks are assigned in row-major order (top to bottom, then left to right). For example, with three blanks, the state index has six bits and there are `2^6 = 64` candidate states. A valid complete Sudoku assignment is a marked state.
+Enter four integers for each row, separated by spaces. Use values 1–4 for clues and `0` for blanks. Example with four blanks in the first row:
 
-The printed state index and its decoded blank values identify a candidate solution. Measurement counts vary if the random-number generator seed in `runGrover` is changed; the current fixed seed makes the sample output reproducible.
+```text
+0 0 0 0
+3 4 1 2
+2 1 4 3
+4 3 2 1
+```
 
-## Important scope and limitations
+The program first checks and solves the puzzle classically. For puzzles with 1–8 blanks, it then lists valid encoded assignments and runs the Grover state-vector demonstration.
 
-This is a learning simulator, not a quantum hardware implementation. Its oracle checks candidate states using ordinary C++ Sudoku validation, and its diffuser operates directly on a classical vector of complex amplitudes. It does not build a reversible gate-by-gate quantum circuit or run on a quantum processor. The simulation is useful for understanding Grover's amplitude amplification, but it does not demonstrate a practical speedup over a classical Sudoku solver.
+## How the state encoding works
 
-The classical solver and Grover demonstration are separate approaches in this program: the backtracking solver finds solutions directly, while the Grover simulation explores the encoded candidate space and estimates the probability of measuring a valid candidate.
+Each blank is assigned two bits, with blank cells ordered from top to bottom and left to right. Each 2-bit value maps to a Sudoku value from 1 through 4. With three blanks, for example, there are `2^(2×3) = 64` candidate states. A state is marked when filling the blanks produces a complete, valid 4×4 Sudoku board.
 
-## Possible next improvements
+The measurement sampler uses a fixed seed (`42`) so its sample output is reproducible. The observed measurement rate can differ slightly from the theoretical probability because the program samples a finite number of shots.
 
-- Read a puzzle from user input or a file instead of editing `main()`.
-- Add explicit handling for puzzles with no solution and puzzles with multiple solutions.
-- Print clearer input errors and validate each example consistently.
-- Add a gate-by-gate reversible oracle and compare its resource cost with classical search.
-- Explore a quantum SDK simulator or cloud hardware after validating the circuit design.
+## Scope and limitations
+
+This is a learning simulator, not a quantum hardware implementation. The oracle checks candidates with ordinary C++ Sudoku validation, and the diffuser operates directly on a classical vector of complex amplitudes. The program does not construct a reversible gate-by-gate quantum circuit or run on a quantum processor. It illustrates Grover amplitude amplification but does not demonstrate a practical speedup over classical Sudoku solving.
+
+The backtracking solver and Grover simulator are separate methods in this program. The classical solver computes the puzzle's solution count; the Grover simulation searches the encoded candidate space and estimates the probability of measuring a valid assignment.
+
+## Possible future work
+
+- Add file-based puzzle input and support multiple puzzles per run.
+- Create a reversible circuit oracle and compare its gate and qubit costs.
+- Port the circuit to a quantum SDK simulator, then explore available cloud hardware.
 
 ## License
 
-No license has been selected yet. Add a `LICENSE` file before inviting others to reuse or redistribute this project.
+No license has been selected. Add a `LICENSE` file before inviting others to reuse or redistribute the project.
