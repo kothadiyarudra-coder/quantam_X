@@ -3,6 +3,7 @@
 #include <vector>
 #include <cmath>
 #include <complex>
+#include <random>
 
 const int SIZE = 4;
 const int EMPTY = 0;
@@ -150,6 +151,36 @@ void runGrover(const Board& puzzle) {
         if (probability > 0.0001) {
             std::cout << "State " << state
                       << ", probability " << probability << "\n";
+        }
+    }
+        const int shots = 1024;
+    std::array<double, 16> probabilities{};
+    std::array<int, 16> counts{};
+
+    for (int state = 0; state < 16; ++state) {
+        probabilities[state] = std::norm(amplitudes[state]);
+    }
+
+    std::mt19937 generator(42);
+    std::discrete_distribution<int> measurement(probabilities.begin(),
+                                                probabilities.end());
+
+    for (int shot = 0; shot < shots; ++shot) {
+        ++counts[measurement(generator)];
+    }
+
+    std::cout << "Measurement results (" << shots << " shots):\n";
+
+    for (int state = 0; state < 16; ++state) {
+        if (counts[state] > 0) {
+            std::cout << "State " << state << ": "
+                      << counts[state] << " shots";
+
+            if (isMarkedCandidate(puzzle, state)) {
+                std::cout << " (valid Sudoku solution)";
+            }
+
+            std::cout << "\n";
         }
     }
 }
